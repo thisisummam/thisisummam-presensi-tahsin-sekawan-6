@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { type MouseEvent, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { REFRESH_MINUTES, useAttendance } from './useAttendance'
 import { AttendanceTable } from './components/AttendanceTable'
 import { RecapGrid } from './components/RecapGrid'
@@ -6,13 +7,98 @@ import { RecapGrid } from './components/RecapGrid'
 const formatTime = (d: Date) =>
   d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' })
 
+type ViewTransitionResult = {
+  ready: Promise<void>
+  finished: Promise<void>
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void) => ViewTransitionResult
+}
+
 function useTheme() {
   const [light, setLight] = useState(() => document.documentElement.classList.contains('light'))
-  const set = (value: boolean) => {
+  const fallbackTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current)
+      }
+    }
+  }, [])
+
+  const applyTheme = (value: boolean) => {
     document.documentElement.classList.toggle('light', value)
     try { localStorage.setItem('theme', value ? 'light' : 'dark') } catch { /* diblokir */ }
     setLight(value)
   }
+
+  const set = (value: boolean, event?: MouseEvent<HTMLButtonElement>) => {
+    if (value === light) return
+
+    const root = document.documentElement
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (prefersReducedMotion) {
+      applyTheme(value)
+      return
+    }
+
+    const rect = event?.currentTarget.getBoundingClientRect()
+    const originX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
+    const originY = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
+
+    const maxRadius = Math.hypot(
+      Math.max(originX, window.innerWidth - originX),
+      Math.max(originY, window.innerHeight - originY),
+    )
+    const feather = Math.max(180, Math.min(280, maxRadius * 0.22))
+    const endRadius = maxRadius + feather
+
+    root.style.setProperty('--theme-x', `${originX}px`)
+    root.style.setProperty('--theme-y', `${originY}px`)
+    root.style.setProperty('--theme-r', `${endRadius}px`)
+    root.style.setProperty('--theme-feather', `${feather}px`)
+
+    const doc = document as ViewTransitionDocument
+    const direction = value ? 'to-light' : 'to-dark'
+
+    if (typeof doc.startViewTransition === 'function') {
+      root.dataset.themeTransition = direction
+      root.classList.add('is-theme-transitioning')
+
+      const transition = doc.startViewTransition(() => {
+        flushSync(() => {
+          applyTheme(value)
+        })
+      })
+
+      transition.finished.finally(() => {
+        root.classList.remove('is-theme-transitioning')
+        delete root.dataset.themeTransition
+      })
+      return
+    }
+
+    // Fallback halus untuk browser yang belum mendukung View Transitions API
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current)
+    }
+
+    root.dataset.themeTransition = direction
+    root.classList.remove('is-theme-fallback')
+    void root.offsetWidth
+    root.classList.add('is-theme-fallback')
+    applyTheme(value)
+
+    fallbackTimerRef.current = window.setTimeout(() => {
+      root.classList.remove('is-theme-fallback')
+      delete root.dataset.themeTransition
+      fallbackTimerRef.current = null
+    }, 760)
+  }
+
   return [light, set] as const
 }
 
@@ -22,6 +108,7 @@ export default function App() {
 
   return (
     <main className="app">
+      <div className="theme-wave" aria-hidden="true" />
       <header className="topbar">
         <div>
           <h1 className="brand-name">Presensi Tahsin Sekawan 6</h1>
@@ -34,26 +121,27 @@ export default function App() {
             <span className={loading ? 'spin' : undefined} aria-hidden="true">↻</span>
             <span>{loading ? 'Memuat…' : 'Refresh'}</span>
           </button>
-          <div className="theme-switch" role="group" aria-label="Tema">
+          <div className={`theme-switch ${light ? 'is-light' : 'is-dark'}`} role="group" aria-label="Tema">
+            <span className="theme-thumb" aria-hidden="true" />
             <button
               type="button"
               className={`theme-btn ${!light ? 'is-active' : ''}`}
-              onClick={() => setLight(false)}
+              onClick={(e) => setLight(false, e)}
               aria-pressed={!light}
               aria-label="Mode gelap"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg className="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
               </svg>
             </button>
             <button
               type="button"
               className={`theme-btn ${light ? 'is-active' : ''}`}
-              onClick={() => setLight(true)}
+              onClick={(e) => setLight(true, e)}
               aria-pressed={light}
               aria-label="Mode terang"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg className="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2" />
                 <path d="M12 20v2" />

@@ -1,3 +1,10 @@
+/* Properti animasi radius gradien untuk transisi tema */
+@property --theme-reveal {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* Token warna & gaya mengikuti CSS referensi */
 :root {
   --bg: #000000; --fg: #ffffff; --muted: #c5ccd8; --caption: #f2f4f8;
@@ -10,6 +17,10 @@
   --shadow-card: 0 0 0 1px rgba(110, 160, 255, 0.35), 0 0 16px var(--panel-glow),
     0 0 36px var(--panel-glow-soft), 0 14px 34px rgba(12, 50, 160, 0.28);
   --font: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --theme-x: 50vw;
+  --theme-y: 0px;
+  --theme-r: 150vmax;
+  --theme-feather: 220px;
   color-scheme: dark;
 }
 :root.light {
@@ -35,14 +46,104 @@ button { font-family: inherit; }
 button:not(:disabled) { cursor: pointer; }
 button:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--active-ring); outline-offset: 3px; }
 
+/* Animasi transisi tema radial dengan tepi gradien halus */
+html.is-theme-transitioning::view-transition-old(root),
+html.is-theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.is-theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+html.is-theme-transitioning::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-radial-reveal 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    #000 max(0px, calc(var(--theme-reveal) - var(--theme-feather, 220px))),
+    rgba(0, 0, 0, 0.85) max(0px, calc(var(--theme-reveal) - calc(var(--theme-feather, 220px) * 0.65))),
+    rgba(0, 0, 0, 0.32) max(0px, calc(var(--theme-reveal) - calc(var(--theme-feather, 220px) * 0.3))),
+    transparent var(--theme-reveal)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    #000 max(0px, calc(var(--theme-reveal) - var(--theme-feather, 220px))),
+    rgba(0, 0, 0, 0.85) max(0px, calc(var(--theme-reveal) - calc(var(--theme-feather, 220px) * 0.65))),
+    rgba(0, 0, 0, 0.32) max(0px, calc(var(--theme-reveal) - calc(var(--theme-feather, 220px) * 0.3))),
+    transparent var(--theme-reveal)
+  );
+}
+
+@keyframes theme-radial-reveal {
+  from { --theme-reveal: 0px; }
+  to { --theme-reveal: var(--theme-r, 150vmax); }
+}
+
+/* Gelombang cahaya lembut (fallback & pelengkap browser lama) */
+.theme-wave {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+}
+
+html.is-theme-fallback .theme-wave {
+  opacity: 1;
+  animation: theme-wave-expand 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.is-theme-fallback[data-theme-transition="to-light"] .theme-wave {
+  background: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    rgba(238, 243, 250, 0.72) 0%,
+    rgba(190, 218, 255, 0.42) 38%,
+    transparent 70%
+  );
+}
+
+html.is-theme-fallback[data-theme-transition="to-dark"] .theme-wave {
+  background: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    rgba(10, 17, 71, 0.78) 0%,
+    rgba(20, 62, 163, 0.38) 38%,
+    transparent 70%
+  );
+}
+
+@keyframes theme-wave-expand {
+  0% {
+    opacity: 0.9;
+    clip-path: circle(0px at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+}
+
+html.is-theme-fallback body,
+html.is-theme-fallback .panel,
+html.is-theme-fallback th,
+html.is-theme-fallback td,
+html.is-theme-fallback .format-btn,
+html.is-theme-fallback .theme-switch,
+html.is-theme-fallback .recap dl div {
+  transition:
+    background-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 420ms ease,
+    border-color 420ms ease,
+    box-shadow 420ms ease;
+}
+
 .app { width: min(1220px, 100%); margin: 0 auto; padding: 22px 18px 36px; display: flex; flex-direction: column; gap: 24px; min-height: 100vh; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand-name { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.045em; line-height: 1.1; }
 .brand-sub { margin: 8px 0 0; font-size: 15px; color: var(--muted); }
 .controls { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-
-/* Pastikan menggunakan tanda bintang (*) agar box-sizing berlaku ke semua elemen */
-* { box-sizing: border-box; }
 
 .format-btn {
   min-width: 118px;
@@ -66,6 +167,7 @@ button:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--act
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .theme-switch {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -76,9 +178,33 @@ button:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--act
   box-shadow:
     0 0 0 1px rgba(90, 150, 255, 0.25),
     0 0 16px rgba(40, 110, 255, 0.55);
+  transition: background 360ms ease, border-color 360ms ease, box-shadow 360ms ease;
+}
+
+.theme-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--theme-on);
+  box-shadow: 0 0 12px var(--active-glow);
+  z-index: 0;
+  pointer-events: none;
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 360ms ease,
+    box-shadow 360ms ease;
+}
+
+.theme-switch.is-light .theme-thumb {
+  transform: translateX(42px);
 }
 
 .theme-btn {
+  position: relative;
+  z-index: 1;
   width: 40px;
   height: 40px;
   border: 0;
@@ -87,16 +213,23 @@ button:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--act
   color: var(--muted); /* Warna ikon saat tidak aktif */
   display: grid;
   place-items: center;
-  transition:
-    background 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease;
+  transition: color 260ms ease;
 }
 
 .theme-btn.is-active {
-  background: var(--theme-on);
   color: #ffffff; /* Warna ikon saat aktif */
-  box-shadow: 0 0 12px var(--active-glow);
+}
+
+.theme-icon {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-btn.is-active .theme-icon-moon {
+  transform: rotate(-12deg) scale(1.06);
+}
+
+.theme-btn.is-active .theme-icon-sun {
+  transform: rotate(45deg) scale(1.06);
 }
 
 :root.light .theme-switch { background: #fff; border-color: #b7cef2; box-shadow: 0 0 14px rgba(47, 116, 255, 0.22); }
@@ -173,4 +306,8 @@ td.name-col { text-align: left; }
   table { font-size: 13px; }
   .name-col { min-width: 124px; max-width: 140px; }
 }
-@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .format-btn, .theme-btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+  .format-btn, .theme-btn, .theme-switch, .theme-thumb, .theme-icon { transition: none; }
+  .theme-wave { display: none; }
+}
